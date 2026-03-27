@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRON READER — As A Man, You Must Suffer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Crimson+Pro:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --black: #0a0806;
+    --iron: #1a1714;
+    --ash: #2c2825;
+    --ember: #8b3a0f;
+    --fire: #c45c1a;
+    --gold: #c8922a;
+    --bone: #d4c5a9;
+    --parchment: #e8d9be;
+    --smoke: #6b6058;
+    --text: #d4c5a9;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.6;
+  }
+
+  /* Vignette */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.85) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ═══════════════════════════════════════════
+     LANDING / UPLOAD SCREEN
+  ═══════════════════════════════════════════ */
+  #landing {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    background: var(--black);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  #landing.hidden {
+    opacity: 0;
+    transform: scale(0.96);
+    pointer-events: none;
+  }
+
+  .forge-line {
+    width: 1px;
+    height: 80px;
+    background: linear-gradient(to bottom, transparent, var(--fire), transparent);
+    margin: 0 auto 32px;
+    animation: flicker 2s ease-in-out infinite;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; height: 80px; }
+    50% { opacity: 0.6; height: 72px; }
+  }
+
+  .brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 96px);
+    letter-spacing: 0.12em;
+    color: var(--bone);
+    text-align: center;
+    line-height: 0.9;
+    margin-bottom: 8px;
+  }
+
+  .brand span {
+    color: var(--fire);
+    display: block;
+    font-size: 0.45em;
+    letter-spacing: 0.4em;
+    margin-top: 12px;
+  }
+
+  .tagline {
+    font-family: 'Crimson Pro', serif;
+    font-style: italic;
+    font-size: 1.1rem;
+    color: var(--smoke);
+    text-align: center;
+    margin: 24px 0 48px;
+    letter-spacing: 0.05em;
+  }
+
+  .upload-zone {
+    border: 1px solid var(--ash);
+    border-top: 2px solid var(--ember);
+    width: min(480px, 90vw);
+    padding: 48px 40px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.3s, background 0.3s;
+    background: rgba(26,23,20,0.6);
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--fire);
+    background: rgba(139,58,15,0.08);
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: 20%;
+    width: 60%; height: 2px;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+  }
+
+  .upload-icon {
+    font-size: 40px;
+    margin-bottom: 16px;
+    display: block;
+    filter: grayscale(0.5);
+  }
+
+  .upload-zone h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 0.1em;
+    color: var(--bone);
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    font-size: 0.9rem;
+    color: var(--smoke);
+    font-family: 'Space Mono', monospace;
+  }
+
+  #fileInput { display: none; }
+
+  .demo-btn {
+    margin-top: 32px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--smoke);
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--ash);
+    padding-bottom: 2px;
+    transition: color 0.2s, border-color 0.2s;
+    background: none;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    display: inline-block;
+  }
+
+  .demo-btn:hover {
+    color: var(--gold);
+    border-color: var(--gold);
+  }
+
+  /* ═══════════════════════════════════════════
+     READER LAYOUT
+  ═══════════════════════════════════════════ */
+  #reader {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    grid-template-rows: 56px 1fr 44px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.8s ease;
+  }
+
+  #reader.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ── Top Bar ── */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--ash);
+    background: var(--black);
+    z-index: 10;
+  }
+
+  .topbar-brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.15em;
+    color: var(--fire);
+  }
+
+  .topbar-title {
+    font-family: 'Crimson Pro', serif;
+    font-style: italic;
+    font-size: 0.95rem;
+    color: var(--smoke);
+    text-align: center;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .icon-btn {
+    background: none;
+    border: 1px solid var(--ash);
+    color: var(--smoke);
+    width: 32px; height: 32px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .icon-btn:hover {
+    border-color: var(--fire);
+    color: var(--bone);
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    grid-row: 2;
+    background: var(--iron);
+    border-right: 1px solid var(--ash);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ash) transparent;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.4s ease;
+  }
+
+  #sidebar.collapsed {
+    transform: translateX(-260px);
+  }
+
+  .sidebar-header {
+    padding: 20px 20px 12px;
+    border-bottom: 1px solid var(--ash);
+    position: sticky;
+    top: 0;
+    background: var(--iron);
+    z-index: 2;
+  }
+
+  .sidebar-header h4 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    color: var(--fire);
+    margin-bottom: 4px;
+  }
+
+  .sidebar-header p {
+    font-size: 0.75rem;
+    color: var(--smoke);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .toc-list {
+    list-style: none;
+    padding: 12px 0;
+    flex: 1;
+  }
+
+  .toc-item {
+    padding: 0;
+  }
+
+  .toc-item button {
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 10px 20px 10px 24px;
+    font-family: 'Crimson Pro', serif;
+    font-size: 0.88rem;
+    color: var(--smoke);
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+
+  .toc-item button:hover {
+    color: var(--bone);
+    background: rgba(139,58,15,0.08);
+    border-left-color: var(--ember);
+  }
+
+  .toc-item.active button {
+    color: var(--gold);
+    border-left-color: var(--fire);
+    background: rgba(196,92,26,0.1);
+  }
+
+  /* ── Reading Area ── */
+  #reading-area {
+    grid-row: 2;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ash) transparent;
+    background: var(--black);
+    position: relative;
+  }
+
+  #reading-area.sidebar-hidden {
+    grid-column: 1 / -1;
+  }
+
+  .chapter-content {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 64px 40px 80px;
+    position: relative;
+    animation: fadeIn 0.5s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Decorative chapter number */
+  .chapter-marker {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--ember);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .chapter-marker::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, var(--ash), transparent);
+  }
+
+  .chapter-content h1,
+  .chapter-content h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    letter-spacing: 0.08em;
+    color: var(--bone);
+    line-height: 1.05;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  .chapter-content h1::after,
+  .chapter-content h2::after {
+    content: '';
+    display: block;
+    width: 48px;
+    height: 2px;
+    background: var(--fire);
+    margin-top: 16px;
+  }
+
+  .chapter-content h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+    margin: 40px 0 16px;
+  }
+
+  .chapter-content p {
+    font-size: 1.15rem;
+    line-height: 1.9;
+    color: var(--text);
+    margin-bottom: 1.5em;
+    font-weight: 300;
+  }
+
+  .chapter-content p + p {
+    text-indent: 1.5em;
+  }
+
+  .chapter-content blockquote {
+    border-left: 3px solid var(--fire);
+    margin: 40px 0;
+    padding: 20px 28px;
+    background: rgba(139,58,15,0.06);
+    position: relative;
+  }
+
+  .chapter-content blockquote::before {
+    content: '"';
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 5rem;
+    color: var(--ember);
+    position: absolute;
+    top: -24px;
+    left: 20px;
+    line-height: 1;
+    opacity: 0.4;
+  }
+
+  .chapter-content blockquote p {
+    font-style: italic;
+    font-size: 1.25rem;
+    color: var(--parchment);
+    margin: 0;
+    text-indent: 0;
+  }
+
+  .chapter-content em {
+    color: var(--gold);
+    font-style: italic;
+  }
+
+  .chapter-content strong {
+    color: var(--bone);
+    font-weight: 700;
+  }
+
+  /* Mantra pulse — for embedded motivational phrases */
+  .mantra {
+    text-align: center;
+    padding: 40px 0;
+    position: relative;
+  }
+
+  .mantra p {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    letter-spacing: 0.1em;
+    color: var(--fire);
+    text-indent: 0 !important;
+    margin: 0;
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { text-shadow: 0 0 20px rgba(196,92,26,0.3); }
+    50% { text-shadow: 0 0 40px rgba(196,92,26,0.7), 0 0 80px rgba(196,92,26,0.2); }
+  }
+
+  /* ── Bottom Bar ── */
+  .bottombar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    border-top: 1px solid var(--ash);
+    background: var(--iron);
+    z-index: 10;
+    gap: 16px;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 2px;
+    background: var(--ash);
+    position: relative;
+    cursor: pointer;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--ember), var(--fire));
+    transition: width 0.3s ease;
+  }
+
+  .progress-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--smoke);
+    white-space: nowrap;
+  }
+
+  .nav-btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--ash);
+    color: var(--smoke);
+    padding: 6px 16px;
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 0.1em;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    border-color: var(--fire);
+    color: var(--bone);
+    background: rgba(139,58,15,0.1);
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.2;
+    cursor: default;
+  }
+
+  /* ── Font size control ── */
+  .font-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--smoke);
+  }
+
+  .font-control button {
+    background: none;
+    border: 1px solid var(--ash);
+    color: var(--smoke);
+    width: 22px; height: 22px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .font-control button:hover {
+    border-color: var(--fire);
+    color: var(--bone);
+  }
+
+  /* ── Motivational overlay ── */
+  #mantra-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,8,6,0.96);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s;
+    padding: 40px;
+  }
+
+  #mantra-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .overlay-line {
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(to bottom, transparent, var(--fire));
+    margin-bottom: 40px;
+    animation: flicker 1.5s ease-in-out infinite;
+  }
+
+  #mantra-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 6vw, 5rem);
+    letter-spacing: 0.1em;
+    color: var(--bone);
+    text-align: center;
+    line-height: 1.1;
+    max-width: 800px;
+    animation: mantraIn 0.6s ease both;
+  }
+
+  @keyframes mantraIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  #mantra-sub {
+    margin-top: 24px;
+    font-family: 'Crimson Pro', serif;
+    font-style: italic;
+    font-size: 1.1rem;
+    color: var(--smoke);
+    text-align: center;
+  }
+
+  .overlay-close {
+    margin-top: 60px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: var(--smoke);
+    border: 1px solid var(--ash);
+    padding: 10px 24px;
+    cursor: pointer;
+    background: none;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .overlay-close:hover {
+    color: var(--bone);
+    border-color: var(--fire);
+  }
+
+  /* ── Loading ── */
+  #loading {
+    position: fixed;
+    inset: 0;
+    background: var(--black);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+
+  #loading.show { display: flex; }
+
+  .loading-bar-wrap {
+    width: 200px;
+    height: 2px;
+    background: var(--ash);
+    margin-top: 24px;
+    overflow: hidden;
+  }
+
+  .loading-bar {
+    height: 100%;
+    background: var(--fire);
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px var(--fire);
+  }
+
+  .loading-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--smoke);
+    margin-top: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--ash); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ember); }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    #reader {
+      grid-template-columns: 1fr;
+    }
+
+    #sidebar {
+      position: fixed;
+      top: 56px; bottom: 44px; left: 0;
+      width: 260px;
+      z-index: 20;
+      transform: translateX(-100%);
+    }
+
+    #sidebar.open {
+      transform: translateX(0);
+    }
+
+    .chapter-content {
+      padding: 40px 20px 60px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════ -->
+<!--  LANDING                                      -->
+<!-- ════════════════════════════════════════════ -->
+<div id="landing">
+  <div class="forge-line"></div>
+  <h1 class="brand">IRON READER<span>Forge Your Mind</span></h1>
+  <p class="tagline">"Every page is a trial. Every chapter, a scar you chose."</p>
+
+  <div class="upload-zone" id="uploadZone">
+    <span class="upload-icon">📖</span>
+    <h3>Load Your EPUB</h3>
+    <p>Drop file here or click to browse</p>
+    <input type="file" id="fileInput" accept=".epub">
+  </div>
+
+  <button class="demo-btn" id="demoBtn">▶ Read the demo — As a Man, You Must Suffer</button>
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<!--  LOADING                                      -->
+<!-- ════════════════════════════════════════════ -->
+<div id="loading">
+  <div class="forge-line"></div>
+  <div class="loading-text" id="loadingText">PREPARING THE FORGE...</div>
+  <div class="loading-bar-wrap">
+    <div class="loading-bar" id="loadingBar"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<!--  READER                                       -->
+<!-- ════════════════════════════════════════════ -->
+<div id="reader">
+  <div class="topbar">
+    <div class="topbar-brand">IRON</div>
+    <div class="topbar-title" id="topbarTitle">—</div>
+    <div class="topbar-actions">
+      <div class="font-control">
+        <button id="fontDown" title="Decrease font size">−</button>
+        <span id="fontSizeLabel">A</span>
+        <button id="fontUp" title="Increase font size">+</button>
+      </div>
+      <button class="icon-btn" id="toggleSidebar" title="Toggle Contents">☰</button>
+      <button class="icon-btn" id="mantraBtn" title="Daily Mantra">🔥</button>
+      <button class="icon-btn" id="uploadNewBtn" title="Load new book">⬆</button>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <h4>Contents</h4>
+      <p id="sidebarBookTitle">—</p>
+    </div>
+    <ul class="toc-list" id="tocList"></ul>
+  </div>
+
+  <div id="reading-area">
+    <div class="chapter-content" id="chapterContent">
+      <!-- Content injected here -->
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <div class="nav-btns">
+      <button class="nav-btn" id="prevBtn" disabled>← PREV</button>
+      <button class="nav-btn" id="nextBtn">NEXT →</button>
+    </div>
+    <div class="progress-track" id="progressTrack">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="progress-text" id="progressText">0 / 0</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ -->
+<!--  MANTRA OVERLAY                               -->
+<!-- ════════════════════════════════════════════ -->
+<div id="mantra-overlay">
+  <div class="overlay-line"></div>
+  <div id="mantra-text"></div>
+  <div id="mantra-sub"></div>
+  <button class="overlay-close" id="overlayClose">Continue Reading</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  DEMO CONTENT — "As a Man, You Must Suffer"
+// ═══════════════════════════════════════════════════════════
+const DEMO_BOOK = {
+  title: "As a Man, You Must Suffer",
+  chapters: [
+    {
+      title: "Preface: The Forge of Men",
+      content: `
+        <div class="mantra"><p>PAIN IS THE TUITION OF GREATNESS</p></div>
+        <p>There is a truth no one whispers to young men anymore. It has been buried beneath comfort, buried beneath the soft assurances of a world that fears the sting of honest words. But if you are reading this, part of you already knows it — you have <em>always</em> known it.</p>
+        <blockquote><p>A man who has not suffered has not yet been born. He is merely waiting for his life to begin.</p></blockquote>
+        <p>This is not a book about misery. It is a book about <strong>transformation</strong>. Suffering, rightly understood, is not the enemy of a good life — it is the very substance from which a good life is carved. Every scar is a lesson. Every failure, a foundation stone.</p>
+        <p>What you hold in your hands is a map — drawn in blood, tested in fire. Read it not for comfort, but for <em>direction</em>. The path will demand everything you have. The path will demand more than you thought you had. Good. That is exactly as it should be.</p>
+      `
+    },
+    {
+      title: "I. The Lie of Comfort",
+      content: `
+        <p>Modern civilization has made a god of comfort. We worship the soft bed, the easy path, the absence of friction. We call this progress. We call this civilization. But look at the men it produces — hollow-eyed, purposeless, wandering through years that blur into decades without shape or scar.</p>
+        <h3>What Comfort Steals From You</h3>
+        <p>Every time you choose comfort over challenge, you make a trade. You get ease now. You pay with who you could have become. The mathematics of a life are simple: <em>you only receive what you are willing to endure.</em></p>
+        <blockquote><p>The muscle that is never stressed never grows. The man who is never tested never discovers what he is made of — or what he might become.</p></blockquote>
+        <p>Consider the oak and the greenhouse orchid. Both are alive. Both reach toward light. But the oak has bent in storms, has drunk drought, has survived the long cold winters. Its roots go down forty feet into the dark earth. The orchid has known only warmth and gentle misting.</p>
+        <p>You know which one can endure a storm. You know which one you want to be.</p>
+        <div class="mantra"><p>SEEK THE HARD ROAD</p></div>
+        <p>This is not masochism. This is not the worship of pain for its own sake. It is the recognition that <strong>strength is built only under load</strong>, that character is forged only in crisis, that the version of yourself you want to become lives only on the far side of resistance.</p>
+      `
+    },
+    {
+      title: "II. Voluntary Suffering",
+      content: `
+        <p>There are two kinds of suffering. The first comes for you whether you invite it or not — loss, illness, failure, betrayal. The world delivers these without asking your permission. The second kind you choose. You wake before dawn. You lift what is heavy. You do the difficult thing first, before the coward part of you finds reasons to delay.</p>
+        <blockquote><p>Choose your suffering, or suffering will choose for you — and it will choose poorly.</p></blockquote>
+        <h3>The Practice of Chosen Difficulty</h3>
+        <p>Every morning is a referendum. You vote with the alarm clock. You vote with the first choice of the day. Across ten thousand mornings, these votes accumulate into the shape of a man. Accumulate them carelessly, and you become an accident. Accumulate them with intention, and you become <em>forged</em>.</p>
+        <p>Begin with the body. The body is the most honest teacher. It does not flatter you. It does not make exceptions. When you ask it to run further than it wants, it argues with burning lungs and screaming legs. And then — if you do not stop — it <strong>adapts</strong>. It grows. It remembers. The body teaches the mind what the mind must learn: that the limits you think you have are almost never your real limits.</p>
+        <div class="mantra"><p>YOU DO NOT RISE TO YOUR GOALS — YOU FALL TO YOUR STANDARDS</p></div>
+        <p>Cold water. Heavy iron. Long miles. Difficult books. Hard conversations you have been avoiding. Each is a teacher. Each is a gate. On the other side of each discomfort waits a more capable version of yourself, looking back at the man you are now with a kind of gentle pity — <em>not contempt</em>, but the quiet recognition of how much further you could go if you would simply refuse to stop.</p>
+      `
+    },
+    {
+      title: "III. Failure as Initiation",
+      content: `
+        <div class="mantra"><p>FAILURE IS THE FIRST CHAPTER</p></div>
+        <p>Every man who has ever built anything of substance has a long and intimate relationship with failure. This is not a coincidence. It is a prerequisite. Failure is the initiation rite of real accomplishment — the door you must walk through, not around.</p>
+        <p>The world will tell you failure is shameful. The world is wrong. Failure is <em>information</em>. It tells you where the gap is between who you are and who you need to become. A man who never fails is a man who never reaches.</p>
+        <blockquote><p>I have failed more times than most men have tried. This is not a confession. This is a credential.</p></blockquote>
+        <h3>How to Fall Without Breaking</h3>
+        <p>When you fail — and you will, and you must — there are two questions that matter. First: <em>What does this failure teach me?</em> Second: <em>How quickly can I stand up?</em> The second question is more important than the first. Analysis matters. But the man who analyzes too long while lying on the ground is still lying on the ground.</p>
+        <p>Stand up. Stand up with the lesson still warm. Stand up before your nervous system mistakenly concludes that the ground is where you belong. The longer you wait, the more natural the ground begins to feel.</p>
+        <p>History remembers those who refused to stay down. Not those who never fell — there are none — but those who had the savage, <strong>unreasonable commitment</strong> to stand up one more time than they fell. That is the whole of resilience. That is the whole of it.</p>
+      `
+    },
+    {
+      title: "IV. The Brotherhood of Suffering",
+      content: `
+        <p>There is a reason soldiers who have shared the same foxhole share a bond that men who have never faced hardship together cannot manufacture in decades of peaceful friendship. Suffering is the deepest form of intimacy. It strips away pretense. It exposes the core of a man and, in doing so, creates a recognition — <em>I see who you are. You see who I am. Neither of us looked away.</em></p>
+        <blockquote><p>Men who have not suffered together have not yet fully met each other.</p></blockquote>
+        <h3>Finding Your Men</h3>
+        <p>You need men around you who have been through fire and who are not yet soft from comfort. Not men who will flatter you or excuse your laziness or help you justify your retreat. Men who will look at you with clear eyes and say, simply: <em>You can do more. Get up.</em></p>
+        <div class="mantra"><p>IRON SHARPENS IRON</p></div>
+        <p>Choose your companions as you would choose a training partner — someone slightly ahead of you, whose standard pulls you forward. Someone who knows the cost of excellence and pays it without complaint. Someone whose mere presence makes mediocrity feel embarrassing.</p>
+        <p>This is not about competition. It is about <strong>calibration</strong>. Left alone, we calibrate to our comfort. In the presence of men who demand more of themselves, we begin, almost involuntarily, to demand more of ourselves. This is the oldest technology of human excellence — and it has never been improved upon.</p>
+      `
+    },
+    {
+      title: "V. Suffering Without Complaint",
+      content: `
+        <div class="mantra"><p>THE STONE DOES NOT CRY OUT AS IT IS CUT</p></div>
+        <p>There is suffering, and then there is <em>complaining about</em> suffering. These are entirely different things. The first may be unavoidable. The second is always a choice, and it is almost always the wrong one.</p>
+        <p>When you complain, you outsource your pain to others. You make it their problem, their burden. You recruit them into your story of victimhood. And in doing so, you cement that story. You make it harder to escape. The man who suffers in silence has to face his suffering directly. The man who complains can lose himself in the complaint — and often does, for years, for decades, sometimes for a lifetime.</p>
+        <blockquote><p>Speak of your pain only to those who can help you fix it. To everyone else, offer your presence — not your wound.</p></blockquote>
+        <h3>The Dignity of Endurance</h3>
+        <p>There is a quality in the man who endures without complaint that others recognize immediately and cannot quite name. It is not merely stoicism, though it is related. It is a kind of self-possession — the sense that this man is not governed by his circumstances. That his inner landscape does not simply mirror the outer one. That he has, somewhere inside, a place that difficulty cannot reach.</p>
+        <p>This quality draws respect the way iron filings are drawn to a magnet. People want to be near it. They sense that such a man has something they lack — and they are right. He has built, through deliberate endurance, an interior life that does not collapse when pressed. This is the deepest work a man can do. It is also <strong>the work that never ends</strong>.</p>
+      `
+    },
+    {
+      title: "VI. The Final Word — Begin",
+      content: `
+        <div class="mantra"><p>THE WORLD OWES YOU NOTHING. BUILD IT ANYWAY.</p></div>
+        <p>You have read to the end. Most men would not have. This, in itself, tells you something about yourself — something worth noting, something worth building on.</p>
+        <p>But reading is not enough. It has never been enough. The page cannot carry you. The word can only point. What comes next is yours, entirely yours — the putting down of the book, the rising from the chair, the first deliberate step toward a harder and more meaningful version of your days.</p>
+        <blockquote><p>A man does not become great in his imagination. He becomes great in the accumulated weight of his actions, each one chosen, each one costing something real.</p></blockquote>
+        <h3>Your Assignment</h3>
+        <p>Today — not tomorrow, not Monday, not after the circumstances improve — today you will choose one hard thing and do it. Not because you feel like it. Not because you have been inspired. Because you have decided that the kind of man you want to become does hard things without waiting to feel ready.</p>
+        <p>The inspiration follows the action. This is the direction. Almost everyone has it backwards. <em>Wait until you feel ready</em> and you will wait forever. Move first, and the feeling follows — respect, confidence, the quiet pride of the man who did not stop when stopping was easy.</p>
+        <div class="mantra"><p>SUFFER. GROW. ENDURE. RISE.</p></div>
+        <p>You are not done. You are <strong>beginning</strong>. And the beginning, however modest, however uncertain — is everything. Every forge fire begins with a single spark.</p>
+        <p style="text-align:center; margin-top:60px; font-family:'Bebas Neue',sans-serif; letter-spacing:0.2em; color:var(--smoke); font-size:0.85rem;">— FINIS —</p>
+      `
+    }
+  ]
+};
+
+const MANTRAS = [
+  { text: "PAIN IS NOT THE ENEMY", sub: "It is the teacher." },
+  { text: "YOU HAVE NOT YET MET YOUR LIMITS", sub: "They are further than you imagine." },
+  { text: "SUFFER. GROW. ENDURE. RISE.", sub: "This is the cycle. This is the way." },
+  { text: "THE HARD ROAD LEADS SOMEWHERE", sub: "The easy road leads nowhere worth going." },
+  { text: "IRON SHARPENS IRON", sub: "Choose who is around you with care." },
+  { text: "STAND UP ONCE MORE THAN YOU FALL", sub: "That is the whole of resilience." },
+  { text: "DO NOT WAIT TO FEEL READY", sub: "Move. The feeling follows the action." },
+  { text: "YOUR SCARS ARE YOUR CREDENTIALS", sub: "Wear them without shame." },
+  { text: "COMFORT IS A SLOW SURRENDER", sub: "Choose difficulty while you still can." },
+  { text: "THE WORLD OWES YOU NOTHING", sub: "Build it anyway." },
+];
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let book = null;
+let chapters = [];
+let currentChapter = 0;
+let fontSize = 18;
+
+// ═══════════════════════════════════════════════════════════
+//  EPUB PARSER
+// ═══════════════════════════════════════════════════════════
+async function parseEpub(file) {
+  const zip = await JSZip.loadAsync(file);
+
+  // Find OPF
+  const containerXml = await zip.file('META-INF/container.xml').async('string');
+  const parser = new DOMParser();
+  const containerDoc = parser.parseFromString(containerXml, 'application/xml');
+  const opfPath = containerDoc.querySelector('rootfile').getAttribute('full-path');
+  const opfDir = opfPath.substring(0, opfPath.lastIndexOf('/') + 1);
+
+  const opfContent = await zip.file(opfPath).async('string');
+  const opfDoc = parser.parseFromString(opfContent, 'application/xml');
+
+  // Get book title
+  const titleEl = opfDoc.querySelector('metadata title, dc\\:title');
+  const bookTitle = titleEl ? titleEl.textContent.trim() : file.name.replace('.epub', '');
+
+  // Build id -> href map
+  const manifest = {};
+  opfDoc.querySelectorAll('manifest item').forEach(item => {
+    manifest[item.getAttribute('id')] = {
+      href: item.getAttribute('href'),
+      mediaType: item.getAttribute('media-type')
+    };
+  });
+
+  // Spine order
+  const spineItems = Array.from(opfDoc.querySelectorAll('spine itemref'))
+    .map(ref => ref.getAttribute('idref'))
+    .filter(id => manifest[id] && manifest[id].mediaType === 'application/xhtml+xml');
+
+  // NCX / NAV for titles
+  const ncxId = opfDoc.querySelector('spine')?.getAttribute('toc');
+  const navId = Object.keys(manifest).find(k => manifest[k].mediaType === 'application/x-dtbncx+xml' || manifest[k].href?.includes('.ncx'));
+
+  let tocMap = {};
+
+  const ncxTarget = ncxId ? manifest[ncxId] : (navId ? manifest[navId] : null);
+  if (ncxTarget) {
+    try {
+      const ncxContent = await zip.file(opfDir + ncxTarget.href).async('string');
+      const ncxDoc = parser.parseFromString(ncxContent, 'application/xml');
+      ncxDoc.querySelectorAll('navPoint').forEach(np => {
+        const src = np.querySelector('content')?.getAttribute('src')?.split('#')[0];
+        const label = np.querySelector('navLabel text')?.textContent?.trim();
+        if (src && label) tocMap[src] = label;
+      });
+    } catch(e) {}
+  }
+
+  // Read chapters
+  const chaptersOut = [];
+  for (const id of spineItems) {
+    const item = manifest[id];
+    if (!item) continue;
+    const fullPath = opfDir + item.href;
+    try {
+      const htmlContent = await zip.file(fullPath).async('string');
+      const doc = parser.parseFromString(htmlContent, 'application/xhtml+xml');
+
+      // Remove scripts/styles
+      doc.querySelectorAll('script, style').forEach(el => el.remove());
+
+      // Get title
+      const h1 = doc.querySelector('h1, h2, h3');
+      const tocTitle = tocMap[item.href] || tocMap[item.href.split('/').pop()];
+      const title = tocTitle || (h1 ? h1.textContent.trim() : item.href.split('/').pop());
+
+      // Extract body
+      const body = doc.querySelector('body');
+      if (!body) continue;
+
+      // Sanitize inline styles a bit, keep structure
+      const content = body.innerHTML
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
+
+      if (content.trim().length < 20) continue;
+
+      chaptersOut.push({ title, content });
+    } catch(e) {}
+  }
+
+  return { title: bookTitle, chapters: chaptersOut };
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════
+function renderChapter(index) {
+  const chapter = chapters[index];
+  if (!chapter) return;
+  currentChapter = index;
+
+  const area = document.getElementById('reading-area');
+  const content = document.getElementById('chapterContent');
+  area.scrollTo({ top: 0, behavior: 'smooth' });
+
+  content.innerHTML = `
+    <div class="chapter-marker">Chapter ${index + 1} of ${chapters.length}</div>
+    <h2>${chapter.title}</h2>
+    ${chapter.content}
+  `;
+
+  // Apply font size
+  content.style.fontSize = fontSize + 'px';
+
+  // Update sidebar active
+  document.querySelectorAll('.toc-item').forEach((el, i) => {
+    el.classList.toggle('active', i === index);
+  });
+
+  // Update progress
+  const pct = chapters.length > 1 ? Math.round((index / (chapters.length - 1)) * 100) : 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `${index + 1} / ${chapters.length}`;
+
+  // Buttons
+  document.getElementById('prevBtn').disabled = index === 0;
+  document.getElementById('nextBtn').disabled = index === chapters.length - 1;
+}
+
+function buildTOC() {
+  const list = document.getElementById('tocList');
+  list.innerHTML = '';
+  chapters.forEach((ch, i) => {
+    const li = document.createElement('li');
+    li.className = 'toc-item';
+    const btn = document.createElement('button');
+    btn.textContent = ch.title;
+    btn.addEventListener('click', () => {
+      renderChapter(i);
+      if (window.innerWidth <= 700) {
+        document.getElementById('sidebar').classList.remove('open');
+      }
+    });
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function loadBook(data) {
+  book = data;
+  chapters = data.chapters;
+
+  document.getElementById('topbarTitle').textContent = data.title;
+  document.getElementById('sidebarBookTitle').textContent = data.title;
+
+  buildTOC();
+  renderChapter(0);
+
+  // Transition
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('loading').classList.remove('show');
+  document.getElementById('reader').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UPLOAD HANDLING
+// ═══════════════════════════════════════════════════════════
+async function handleFile(file) {
+  if (!file || !file.name.endsWith('.epub')) {
+    alert('Please load an EPUB file.');
+    return;
+  }
+
+  const loading = document.getElementById('loading');
+  const bar = document.getElementById('loadingBar');
+  const txt = document.getElementById('loadingText');
+  loading.classList.add('show');
+
+  const messages = ['PREPARING THE FORGE...', 'PARSING THE TEXT...', 'BUILDING THE CONTENTS...', 'ALMOST READY...'];
+  let msgIdx = 0;
+  const msgInterval = setInterval(() => {
+    bar.style.width = Math.min(90, parseInt(bar.style.width || '0') + 22) + '%';
+    txt.textContent = messages[Math.min(msgIdx++, messages.length - 1)];
+  }, 400);
+
+  try {
+    const data = await parseEpub(file);
+    clearInterval(msgInterval);
+    bar.style.width = '100%';
+    setTimeout(() => loadBook(data), 300);
+  } catch(e) {
+    clearInterval(msgInterval);
+    loading.classList.remove('show');
+    alert('Could not parse this EPUB. Try another file.');
+    console.error(e);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  EVENTS
+// ═══════════════════════════════════════════════════════════
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  handleFile(e.dataTransfer.files[0]);
+});
+
+// Demo
+document.getElementById('demoBtn').addEventListener('click', () => {
+  document.getElementById('landing').classList.add('hidden');
+  loadBook(DEMO_BOOK);
+});
+
+// Navigation
+document.getElementById('prevBtn').addEventListener('click', () => renderChapter(currentChapter - 1));
+document.getElementById('nextBtn').addEventListener('click', () => renderChapter(currentChapter + 1));
+
+// Keyboard nav
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('reader').classList.contains('active')) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    if (currentChapter < chapters.length - 1) renderChapter(currentChapter + 1);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    if (currentChapter > 0) renderChapter(currentChapter - 1);
+  }
+});
+
+// Sidebar toggle
+document.getElementById('toggleSidebar').addEventListener('click', () => {
+  const sb = document.getElementById('sidebar');
+  if (window.innerWidth <= 700) {
+    sb.classList.toggle('open');
+  } else {
+    sb.classList.toggle('collapsed');
+  }
+});
+
+// Font size
+document.getElementById('fontUp').addEventListener('click', () => {
+  fontSize = Math.min(28, fontSize + 2);
+  document.getElementById('chapterContent').style.fontSize = fontSize + 'px';
+  document.getElementById('fontSizeLabel').textContent = 'A';
+});
+document.getElementById('fontDown').addEventListener('click', () => {
+  fontSize = Math.max(12, fontSize - 2);
+  document.getElementById('chapterContent').style.fontSize = fontSize + 'px';
+});
+
+// Upload new
+document.getElementById('uploadNewBtn').addEventListener('click', () => {
+  document.getElementById('reader').classList.remove('active');
+  document.getElementById('landing').classList.remove('hidden');
+  fileInput.value = '';
+});
+
+// Mantra overlay
+const overlay = document.getElementById('mantra-overlay');
+document.getElementById('mantraBtn').addEventListener('click', () => {
+  const m = MANTRAS[Math.floor(Math.random() * MANTRAS.length)];
+  document.getElementById('mantra-text').textContent = m.text;
+  document.getElementById('mantra-sub').textContent = m.sub;
+  overlay.classList.add('show');
+});
+document.getElementById('overlayClose').addEventListener('click', () => overlay.classList.remove('show'));
+overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('show'); });
+
+// Progress bar click
+document.getElementById('progressTrack').addEventListener('click', e => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const idx = Math.round(pct * (chapters.length - 1));
+  renderChapter(Math.max(0, Math.min(chapters.length - 1, idx)));
+});
+</script>
+</body>
+</html>
